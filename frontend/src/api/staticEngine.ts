@@ -15,7 +15,7 @@ interface SnapState {
   jolImpact: any;
 }
 
-const STORAGE_KEY = 'qt_static_state_v2';
+const STORAGE_KEY = 'qt_static_state_v3';
 let memSnap: SnapState | null = null;
 let loadingPromise: Promise<SnapState> | null = null;
 
@@ -175,31 +175,37 @@ function recomputeAuylBusAnalytics(s: SnapState, day = 'tuesday') {
         current_metrics: { on_time_pct: 78, peak_load_pct: 108 },
         options: [
           {
-            option_code: 'opt_target_shift',
+            id: 'opt_target_shift',
             title_ru: 'Вариант 1 — Сдвиг под целевое время (09:00)',
             title_kk: '1-нұсқа — Мақсатты уақытқа ығыстыру (09:00)',
-            description_ru: 'Оптимально совмещает утренние рейсы с заявками на 09:00 без доп. машин.',
-            description_kk: 'Қосымша көліксіз таңғы рейстерді 09:00 сұранысына бейімдейді.',
+            desc_ru: 'Оптимально совмещает утренние рейсы с заявками на 09:00 без доп. машин.',
+            desc_kk: 'Қосымша көліксіз таңғы рейстерді 09:00 сұранысына бейімдейді.',
             departures: opt1Dep,
-            metrics: { on_time_pct: 100, peak_load_pct: 86, buses_used: Math.min(r.fleet_count || 3, 2) },
+            on_time_pct: 100,
+            peak_load_pct: 86,
+            buses_needed: Math.min(r.fleet_count || 3, 2),
           },
           {
-            option_code: 'opt_peak_boost',
+            id: 'opt_peak_boost',
             title_ru: 'Вариант 2 — Усиление пика (доп. утренний рейс)',
             title_kk: '2-нұсқа — Шыңды күшейту (қосымша рейс)',
-            description_ru: 'Добавляет дублирующий автобус для разгрузки салона.',
-            description_kk: 'Салонды жеңілдету үшін таңертең қосымша автобус шығарады.',
+            desc_ru: 'Добавляет дублирующий автобус для разгрузки салона.',
+            desc_kk: 'Салонды жеңілдету үшін таңертең қосымша автобус шығарады.',
             departures: [curr[0], shiftTime('09:00', -dur - 5), ...curr.slice(1)],
-            metrics: { on_time_pct: 100, peak_load_pct: 64, buses_used: r.fleet_count || 3 },
+            on_time_pct: 100,
+            peak_load_pct: 64,
+            buses_needed: r.fleet_count || 3,
           },
           {
-            option_code: 'opt_takt',
+            id: 'opt_takt',
             title_ru: 'Вариант 3 — Равномерный тактовый интервал',
             title_kk: '3-нұсқа — Біркелкі тактілік интервал',
-            description_ru: 'Стабильный интервал 45 минут в течение утра и дня.',
-            description_kk: 'Таңертең және күндіз тұрақты 45 минуттық интервал.',
+            desc_ru: 'Стабильный интервал 45 минут в течение утра и дня.',
+            desc_kk: 'Таңертең және күндіз тұрақты 45 минуттық интервал.',
             departures: [curr[0], shiftTime(curr[0], 45), shiftTime(curr[0], 90), ...curr.slice(2)],
-            metrics: { on_time_pct: 94, peak_load_pct: 88, buses_used: Math.min(r.fleet_count || 3, 2) },
+            on_time_pct: 94,
+            peak_load_pct: 88,
+            buses_needed: Math.min(r.fleet_count || 3, 2),
           },
         ],
       };
