@@ -1422,7 +1422,15 @@ export const ReportsView: React.FC<{
       rows.push([esc('KPI'), esc(t.kpi_cost), esc(`${kpis.estimated_cost_kzt_mln} млн ₸`)].join(','));
     }
     quarters.forEach((q: any) => {
-      rows.push([esc(lang === 'kk' ? 'Орам' : 'Квартал'), esc(lang === 'kk' ? q.name_kk : q.name_ru), esc(`${q.avg_walk_min} ${t.minUnit} / ${q.students_count} уч.`)].join(','));
+      rows.push([
+        esc(lang === 'kk' ? 'Орам' : 'Квартал'),
+        esc(lang === 'kk' ? q.name_kk : q.name_ru),
+        esc(
+          lang === 'kk'
+            ? `Мектепке ${q.avg_walk_min} ${t.minUnit} / Аялдамаға ${q.avg_stop_walk_min} ${t.minUnit}`
+            : `К школе ${q.avg_walk_min} ${t.minUnit} / К остановке ${q.avg_stop_walk_min} ${t.minUnit}`
+        ),
+      ].join(','));
     });
     schools.forEach((s: any) => {
       rows.push([esc(lang === 'kk' ? 'Мектеп' : 'Школа'), esc(lang === 'kk' ? s.name_kk : s.name_ru), esc(`${s.assigned_students}/${s.capacity} (${s.load_pct}%)`)].join(','));
@@ -1572,11 +1580,11 @@ export const ReportsView: React.FC<{
 
         {/* Schools Table */}
         <div className="overflow-x-auto">
-          <h3 className="text-sm font-bold text-white mb-2">
+          <h3 className="text-sm font-bold mb-2">
             {lang === 'kk' ? 'Мектептер жүктемесі' : 'Загрузка школ'}
           </h3>
           <table className="w-full text-xs text-left">
-            <thead className="text-slate-400 border-b border-slate-700">
+            <thead className="qt-muted border-b">
               <tr>
                 <th className="py-2">{lang === 'kk' ? 'Мектеп' : 'Школа'}</th>
                 <th className="py-2">{lang === 'kk' ? 'Сыйымдылығы' : 'Вместимость'}</th>
@@ -1584,7 +1592,7 @@ export const ReportsView: React.FC<{
                 <th className="py-2">{lang === 'kk' ? 'Жүктеме' : 'Загрузка'}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y">
               {schools.map((s) => (
                 <tr key={s.id}>
                   <td className="py-1.5 font-medium">{lang === 'kk' ? s.name_kk : s.name_ru}</td>
