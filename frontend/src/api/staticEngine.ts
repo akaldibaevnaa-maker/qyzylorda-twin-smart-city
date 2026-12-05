@@ -15,7 +15,7 @@ interface SnapState {
   jolImpact: any;
 }
 
-const STORAGE_KEY = 'qt_static_state_v1';
+const STORAGE_KEY = 'qt_static_state_v2';
 let memSnap: SnapState | null = null;
 let loadingPromise: Promise<SnapState> | null = null;
 
@@ -94,7 +94,9 @@ function classifyDefectText(desc: string, hasPhoto: boolean) {
 }
 
 function recomputeAuylBusAnalytics(s: SnapState, day = 'tuesday') {
-  const routes = s.smartCityOverview.intercity_routes || [];
+  const routes = s.auylbusAnalytics?.routes?.length
+    ? s.auylbusAnalytics.routes
+    : s.smartCityOverview.intercity_routes || [];
   const reqs = s.smartCityOverview.passenger_requests || [];
   const daysOrder = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
   const labels: Record<string, [string, string, number]> = {

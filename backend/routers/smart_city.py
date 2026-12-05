@@ -315,6 +315,7 @@ def get_smart_city_overview(db: Session = Depends(get_db)):
             {
                 "id": rt.id,
                 "route_code": rt.route_code,
+                "district_id": rt.district_id,
                 "origin_village_ru": rt.origin_village_ru,
                 "origin_village_kk": rt.origin_village_kk,
                 "dest_center_ru": rt.dest_center_ru,
@@ -330,6 +331,7 @@ def get_smart_city_overview(db: Session = Depends(get_db)):
                 "stop_names_kk": rt.stop_names_kk,
                 "road_segment_ids": rt.road_segment_ids,
                 "coordinates": rt.coordinates,
+                "route_coords": rt.coordinates,
                 "detour_coordinates": rt.detour_coordinates,
                 "detour_extra_min": rt.detour_extra_min,
             }
