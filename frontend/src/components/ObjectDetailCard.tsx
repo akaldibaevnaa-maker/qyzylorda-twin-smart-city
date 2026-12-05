@@ -21,14 +21,20 @@ export const ObjectDetailCard: React.FC<Props> = ({
   onShowPathOnMap,
 }) => {
   const t = TRANSLATIONS[lang];
+  const resolveAsset = (u?: string) => {
+    const raw = u || '/assets/kyzylorda_center.svg';
+    if (raw.startsWith('/assets/')) {
+      const base = (import.meta as any).env?.BASE_URL || './';
+      return `${base.endsWith('/') ? base : `${base}/`}${raw.slice(1)}`;
+    }
+    return raw;
+  };
   const photo = feature.properties?.photo;
-  const [imgSrc, setImgSrc] = useState<string>(
-    photo?.url || '/assets/kyzylorda_center.svg'
-  );
+  const [imgSrc, setImgSrc] = useState<string>(resolveAsset(photo?.url));
 
   // Sync imgSrc when feature changes
   React.useEffect(() => {
-    setImgSrc(feature.properties?.photo?.url || '/assets/kyzylorda_center.svg');
+    setImgSrc(resolveAsset(feature.properties?.photo?.url));
   }, [feature.id, feature.properties?.photo?.url]);
 
   const isPlanned = Boolean(feature.properties?.is_planned || photo?.is_render);
@@ -54,7 +60,7 @@ export const ObjectDetailCard: React.FC<Props> = ({
           src={imgSrc}
           alt={lang === 'kk' ? feature.name_kk : feature.name_ru}
           onError={() => {
-            const fb = photo?.fallback_url || '/assets/kyzylorda_center.svg';
+            const fb = resolveAsset(photo?.fallback_url);
             if (imgSrc !== fb) setImgSrc(fb);
           }}
           className="w-full h-full object-cover"

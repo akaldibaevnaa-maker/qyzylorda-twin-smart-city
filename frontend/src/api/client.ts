@@ -6,8 +6,13 @@ import {
   UserAccount,
   ScenarioChange,
 } from '../types';
+import { staticRequest } from './staticEngine';
 
 const API_BASE = '/api';
+
+const IS_STATIC_HOST =
+  typeof window !== 'undefined' &&
+  !['localhost', '127.0.0.1'].includes(window.location.hostname);
 
 let currentUserId = localStorage.getItem('qt_user_id') || 'analyst_1';
 
@@ -21,23 +26,34 @@ export function getApiUserId(): string {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (IS_STATIC_HOST) {
+    return staticRequest<T>(path, init, currentUserId);
+  }
   const headers = new Headers(init.headers || {});
   headers.set('X-User-Id', currentUserId);
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
-  if (!res.ok) {
-    let msg = `HTTP ${res.status}`;
-    try {
-      const err = await res.json();
-      msg = err.detail || msg;
-    } catch {
-      // ignore
+  try {
+    const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const err = await res.json();
+        msg = err.detail || msg;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
     }
-    throw new Error(msg);
+    return res.json();
+  } catch (err: any) {
+    // Fallback cleanly if backend isn't running locally during static preview
+    if (err?.message === 'Failed to fetch' || err?.name === 'TypeError') {
+      return staticRequest<T>(path, init, currentUserId);
+    }
+    throw err;
   }
-  return res.json();
 }
 
 export const api = {

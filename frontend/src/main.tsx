@@ -4,7 +4,8 @@ import * as maplibregl from 'maplibre-gl';
 import App from './App';
 import './index.css';
 
-maplibregl.setWorkerUrl('/maplibre-gl-worker.mjs');
+const base = (import.meta as any).env?.BASE_URL || './';
+maplibregl.setWorkerUrl(`${base.endsWith('/') ? base : `${base}/`}maplibre-gl-worker.mjs`);
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
