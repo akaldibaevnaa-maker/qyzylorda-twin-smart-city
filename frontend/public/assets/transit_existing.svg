@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <rect width="800" height="450" fill="#0d1e32"/>
+  <rect y="320" width="800" height="130" fill="#1b2838"/>
+  <rect x="180" y="160" width="440" height="160" rx="8" fill="#1e344e" stroke="#2dd4bf" stroke-width="2"/>
+  <rect x="240" y="195" width="240" height="75" rx="6" fill="#0f766e"/>
+  <text x="360" y="240" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="22" font-weight="700">АЯЛДАМА · №7 · №12</text>
+  <text x="400" y="378" text-anchor="middle" fill="#e2e8f0" font-family="sans-serif" font-size="20" font-weight="600">Транспортная инфраструктура Кызылорды</text>
+  <text x="400" y="408" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="14">Wikimedia Commons: Qyzylorda station.jpg (локальный резерв)</text>
+</svg>

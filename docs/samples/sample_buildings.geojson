@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "bld_sample_1",
+      "properties": {
+        "feature_type": "building",
+        "name_ru": "ЖК Сыр-Болашақ (образец импорта)",
+        "name_kk": "Сыр-Болашақ ТК (импорт үлгісі)",
+        "address_ru": "пр. Абая, 42",
+        "floors": 9,
+        "height": 28.0,
+        "population": 420,
+        "school_age_children": 80,
+        "centroid": [65.4915, 44.8448]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[65.4911, 44.8446], [65.4919, 44.8446], [65.4919, 44.8450], [65.4911, 44.8450], [65.4911, 44.8446]]]
+      }
+    }
+  ]
+}
