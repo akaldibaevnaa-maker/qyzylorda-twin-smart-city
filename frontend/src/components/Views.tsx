@@ -927,6 +927,17 @@ export const ComparisonView: React.FC<{
   const [compareData, setCompareData] = useState<any | null>(null);
   const [showMethodModal, setShowMethodModal] = useState(false);
 
+  useEffect(() => {
+    if (scenarios.length > 0 && selectedIds.length === 0) {
+      setSelectedIds(scenarios.slice(0, 4).map((s) => s.id));
+    }
+    if (scenarios.length > 0 && !afterId) {
+      setAfterId(
+        scenarios.find((s) => s.preset_code === 'A')?.id || scenarios[1]?.id || scenarios[0].id
+      );
+    }
+  }, [scenarios, selectedIds.length, afterId]);
+
   const afterScenario = scenarios.find((s) => s.id === afterId) || baseline;
   const baseKpis = baseline?.metrics_result?.kpis;
   const afterKpis = afterScenario?.metrics_result?.kpis;
