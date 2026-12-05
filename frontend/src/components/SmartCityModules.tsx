@@ -57,6 +57,7 @@ export const DefectsModuleView: React.FC<{
   const [photoData, setPhotoData] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmitted, setLastSubmitted] = useState<any | null>(null);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
   const [crewInput, setCrewInput] = useState('Бригада №1 (Дорсервис Кызылорда)');
 
   const isDispatcher = role === 'dispatcher' || role === 'admin' || role === 'analyst';
@@ -94,6 +95,7 @@ export const DefectsModuleView: React.FC<{
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim()) return;
+    setErrMsg(null);
     setSubmitting(true);
     try {
       const res = await api.submitDefect({
@@ -110,21 +112,33 @@ export const DefectsModuleView: React.FC<{
       setPhotoData(null);
       await reload();
       onDataChanged();
+    } catch (err: any) {
+      setErrMsg(err?.message || (lang === 'kk' ? 'Өтінім жіберу кезінде қате шықты' : 'Ошибка отправки заявки'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleMergeCluster = async (reportIds: string[]) => {
-    await api.mergeIncident({ report_ids: reportIds, priority: 'high', assigned_crew: crewInput });
-    await reload();
-    onDataChanged();
+    setErrMsg(null);
+    try {
+      await api.mergeIncident({ report_ids: reportIds, priority: 'high', assigned_crew: crewInput });
+      await reload();
+      onDataChanged();
+    } catch (err: any) {
+      setErrMsg(err?.message || (lang === 'kk' ? 'Біріктіру кезінде қате шықты' : 'Ошибка объединения'));
+    }
   };
 
   const handleStatusChange = async (incId: string, status: string) => {
-    await api.updateIncidentStatus(incId, status);
-    await reload();
-    onDataChanged();
+    setErrMsg(null);
+    try {
+      await api.updateIncidentStatus(incId, status);
+      await reload();
+      onDataChanged();
+    } catch (err: any) {
+      setErrMsg(err?.message || (lang === 'kk' ? 'Мәртебені жаңарту қатесі' : 'Ошибка обновления статуса'));
+    }
   };
 
   return (
@@ -155,6 +169,12 @@ export const DefectsModuleView: React.FC<{
           </span>
         </div>
       </div>
+
+      {errMsg && (
+        <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-800 text-xs font-semibold">
+          {errMsg}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* LEFT: Resident Submission Form */}
@@ -293,8 +313,8 @@ export const DefectsModuleView: React.FC<{
               </div>
               <div className="font-semibold">
                 {lang === 'kk'
-                  ? CATEGORY_INFO[lastSubmitted.report.ai_category]?.kk
-                  : CATEGORY_INFO[lastSubmitted.report.ai_category]?.ru}
+                  ? (CATEGORY_INFO[lastSubmitted.report.ai_category] || CATEGORY_INFO.pothole).kk
+                  : (CATEGORY_INFO[lastSubmitted.report.ai_category] || CATEGORY_INFO.pothole).ru}
               </div>
               <div className="qt-muted">
                 {lang === 'kk' ? lastSubmitted.report.ai_reason_kk : lastSubmitted.report.ai_reason_ru}
@@ -302,8 +322,8 @@ export const DefectsModuleView: React.FC<{
               {lastSubmitted.duplicate_candidates?.length > 0 && (
                 <div className="pt-1 border-t text-amber-700 font-semibold">
                   {lang === 'kk'
-                    ? `Маңайда ${lastSubmitted.duplicate_candidates.length} ұқсас өтінім табылды (сәйкестік ${Math.round(lastSubmitted.duplicate_candidates[0].similarity_score * 100)}%)!`
-                    : `Найдено ${lastSubmitted.duplicate_candidates.length} похожих заявок рядом (сходство ${Math.round(lastSubmitted.duplicate_candidates[0].similarity_score * 100)}%)!`}
+                    ? `Маңайда ${lastSubmitted.duplicate_candidates.length} ұқсас өтінім табылды (сәйкестік ${Math.round((lastSubmitted.duplicate_candidates[0].similarity_score ?? 0.85) * 100)}%)!`
+                    : `Найдено ${lastSubmitted.duplicate_candidates.length} похожих заявок рядом (сходство ${Math.round((lastSubmitted.duplicate_candidates[0].similarity_score ?? 0.85) * 100)}%)!`}
                 </div>
               )}
             </div>
@@ -378,14 +398,14 @@ export const DefectsModuleView: React.FC<{
                       </div>
 
                       <div className="space-y-1">
-                        {cl.reports.map((rep: any) => (
+                        {(cl.reports || []).map((rep: any) => (
                           <div key={rep.id} className="flex items-center justify-between qt-card border rounded-lg px-2.5 py-1.5">
                             <div>
                               <span className="font-semibold">{rep.reporter_name}:</span>{' '}
                               <span className="qt-soft">{rep.description}</span>
                             </div>
                             <span className="text-[10px] qt-muted shrink-0 ml-2">
-                              {rep.has_photo ? '📷 фото' : '📝 текст'} · {Math.round(rep.ai_confidence * 100)}%
+                              {rep.has_photo ? '📷 фото' : '📝 текст'} · {Math.round((rep.ai_confidence ?? 0.85) * 100)}%
                             </span>
                           </div>
                         ))}
@@ -425,7 +445,7 @@ export const DefectsModuleView: React.FC<{
                         <div className="text-[11px] qt-muted mt-0.5">
                           {inc.assigned_crew} ·{' '}
                           <b>
-                            {inc.report_count}{' '}
+                            {inc.report_count ?? inc.reports_count ?? 1}{' '}
                             {lang === 'kk' ? 'тұрғын ортақ мәртебені көреді' : 'жителей видят единый статус'}
                           </b>
                         </div>

@@ -15,7 +15,7 @@ interface SnapState {
   jolImpact: any;
 }
 
-const STORAGE_KEY = 'qt_static_state_v3';
+const STORAGE_KEY = 'qt_static_state_v4';
 let memSnap: SnapState | null = null;
 let loadingPromise: Promise<SnapState> | null = null;
 
@@ -68,7 +68,7 @@ function haversineM(lon1: number, lat1: number, lon2: number, lat2: number): num
 
 function classifyDefectText(desc: string, hasPhoto: boolean) {
   const low = desc.toLowerCase();
-  let category = 'road_defect';
+  let category = 'pothole';
   let reasonRu = 'ИИ определил дорожно-инфраструктурную проблему по описанию.';
   let reasonKk = 'ЖИ сипаттама бойынша жол-инфрақұрылым ақауын анықтады.';
   let conf = hasPhoto ? 0.91 : 0.84;
@@ -77,16 +77,16 @@ function classifyDefectText(desc: string, hasPhoto: boolean) {
     category = 'pothole';
     reasonRu = 'Выявлены ключевые признаки дефекта дорожного полотна (яма / просадка).';
     reasonKk = 'Жол жабынының ақауы (шұңқыр / ойық) белгілері анықталды.';
-  } else if (/фонар|свет|освещ|шам|жарық/.test(low)) {
-    category = 'broken_lamp';
+  } else if (/фонар|свет|освещ|шам|жарық|жанбай/.test(low)) {
+    category = 'streetlight';
     reasonRu = 'Распознана неисправность уличного освещения.';
     reasonKk = 'Көше жарықтандыру ақауы анықталды.';
-  } else if (/вода|утеч|труб|су|ағу/.test(low)) {
+  } else if (/вода|утеч|труб|су|ағу|құбыр/.test(low)) {
     category = 'water_leak';
     reasonRu = 'Распознана утечка воды / повреждение водопровода.';
     reasonKk = 'Су ағуы / су құбыры зақымдануы анықталды.';
   } else if (/останов|павильон|аялдама/.test(low)) {
-    category = 'damaged_stop';
+    category = 'bus_stop_damage';
     reasonRu = 'Зафиксировано повреждение остановочного павильона.';
     reasonKk = 'Аялдама павильонының зақымдануы тіркелді.';
   }
@@ -445,11 +445,23 @@ export async function staticRequest<T>(path: string, init: RequestInit = {}, use
   if (cleanPath === '/smart-city/defects') {
     if (method === 'POST') {
       const ai = classifyDefectText(body.description || '', Boolean(body.photo_data));
-      const candidates = (s.defects.reports || []).filter((r: any) =>
-        r.incident_id === null &&
-        r.ai_category === ai.category &&
-        haversineM(r.lon, r.lat, body.lon, body.lat) <= 220
-      );
+      const candidates = (s.defects.reports || [])
+        .filter((r: any) =>
+          r.ai_category === ai.category &&
+          haversineM(r.lon, r.lat, body.lon, body.lat) <= 220
+        )
+        .map((r: any) => {
+          const dist = haversineM(r.lon, r.lat, body.lon, body.lat);
+          return {
+            report_id: r.id,
+            distance_m: Math.round(dist * 10) / 10,
+            similarity_score: Math.min(0.99, Math.round((0.55 * Math.max(0, 1 - dist / 220) + 0.38) * 100) / 100),
+            duplicate_group_key: r.duplicate_group_key,
+            incident_id: r.incident_id,
+            address_ru: r.address_ru,
+            address_kk: r.address_kk,
+          };
+        });
       const groupKey = candidates[0]?.duplicate_group_key || `grp_${ai.category}_${Date.now()}`;
       const acc = s.accounts.find((a) => a.id === userId) || s.accounts[0];
       const rep = {
@@ -486,9 +498,12 @@ export async function staticRequest<T>(path: string, init: RequestInit = {}, use
         group_key: gk,
         ai_category: grp[0].ai_category,
         count: grp.length,
-        report_ids: grp.map((x) => x.id),
         address_ru: grp[0].address_ru,
         address_kk: grp[0].address_kk,
+        lon: grp[0].lon,
+        lat: grp[0].lat,
+        report_ids: grp.map((x) => x.id),
+        reports: grp,
       }));
       saveSnap(s);
       return { report: rep, duplicate_candidates: candidates } as T;
@@ -502,26 +517,42 @@ export async function staticRequest<T>(path: string, init: RequestInit = {}, use
     matched.forEach((r: any) => {
       r.incident_id = incId;
       r.incident_status = 'assigned';
-      r.status = 'merged';
+      r.status = 'grouped';
     });
     const inc = {
       id: incId,
       title_ru: body.title_ru || `${matched[0]?.address_ru || 'Объект'} (${matched.length} жалобы)`,
       title_kk: body.title_kk || `${matched[0]?.address_kk || 'Нысан'} (${matched.length} шағым)`,
+      address_ru: matched[0]?.address_ru || '',
+      address_kk: matched[0]?.address_kk || '',
       category: matched[0]?.ai_category || 'pothole',
       priority: body.priority || 'high',
       assigned_crew: body.assigned_crew || 'Бригада ЖҚЖ №1',
       status: 'assigned',
-      reports_count: matched.length,
+      report_count: matched.length,
       lon: matched[0]?.lon || 65.489,
       lat: matched[0]?.lat || 44.856,
     };
     s.defects.incidents = [inc, ...(s.defects.incidents || [])];
-    s.defects.suggested_clusters = s.defects.suggested_clusters.filter(
-      (c: any) => !c.report_ids.some((id: string) => rids.includes(id))
-    );
+    const mapGrp: Record<string, any[]> = {};
+    s.defects.reports.forEach((r: any) => {
+      if (!r.incident_id && r.duplicate_group_key) {
+        (mapGrp[r.duplicate_group_key] ||= []).push(r);
+      }
+    });
+    s.defects.suggested_clusters = Object.entries(mapGrp).map(([gk, grp]) => ({
+      group_key: gk,
+      ai_category: grp[0].ai_category,
+      count: grp.length,
+      address_ru: grp[0].address_ru,
+      address_kk: grp[0].address_kk,
+      lon: grp[0].lon,
+      lat: grp[0].lat,
+      report_ids: grp.map((x) => x.id),
+      reports: grp,
+    }));
     saveSnap(s);
-    return inc as T;
+    return { incident: inc } as T;
   }
   if (cleanPath.startsWith('/smart-city/incidents/') && method === 'PATCH') {
     const incId = cleanPath.split('/')[3];
