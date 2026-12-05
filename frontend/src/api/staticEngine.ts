@@ -310,8 +310,57 @@ export async function staticRequest<T>(path: string, init: RequestInit = {}, use
   }
   if (cleanPath === '/scenarios/compare') {
     const ids: string[] = body.scenario_ids || [];
-    const items = s.scenarios.filter((sc) => ids.includes(sc.id));
-    return { scenarios: items } as T;
+    const byId = new Map(s.scenarios.map((sc: any) => [sc.id, sc]));
+    const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
+    const items = ordered.map((sc: any) => ({
+      id: sc.id,
+      name_ru: sc.name_ru,
+      name_kk: sc.name_kk,
+      preset_code: sc.preset_code,
+      is_baseline: sc.is_baseline,
+      kpis: sc.metrics_result?.kpis || {},
+      deltas_vs_baseline: sc.metrics_result?.deltas_vs_baseline || {},
+      schools_load: sc.metrics_result?.schools_load || [],
+      quarters: sc.metrics_result?.quarters || [],
+    }));
+    const winners: Record<string, string> = {};
+    if (items.length > 0) {
+      winners.fastest_walk = items.reduce((a, b) =>
+        (a.kpis.avg_walk_to_school_min ?? 999) <= (b.kpis.avg_walk_to_school_min ?? 999) ? a : b
+      ).id;
+      winners.highest_15min_coverage = items.reduce((a, b) =>
+        (a.kpis.buildings_within_15min_pct ?? 0) >= (b.kpis.buildings_within_15min_pct ?? 0) ? a : b
+      ).id;
+      winners.lowest_max_school_load = items.reduce((a, b) =>
+        (a.kpis.max_school_load_pct ?? 999) <= (b.kpis.max_school_load_pct ?? 999) ? a : b
+      ).id;
+      winners.best_transit_time = items.reduce((a, b) =>
+        (a.kpis.avg_transit_trip_min ?? 999) <= (b.kpis.avg_transit_trip_min ?? 999) ? a : b
+      ).id;
+    }
+    const quarter_winners: any[] = [];
+    if (items.length > 0 && items[0].quarters?.length > 0) {
+      items[0].quarters.forEach((q: any, qi: number) => {
+        const bestSc = items.reduce((a, b) => {
+          const scoreA = a.quarters[qi]
+            ? a.quarters[qi].avg_walk_min + a.quarters[qi].avg_stop_walk_min
+            : 999;
+          const scoreB = b.quarters[qi]
+            ? b.quarters[qi].avg_walk_min + b.quarters[qi].avg_stop_walk_min
+            : 999;
+          return scoreA <= scoreB ? a : b;
+        });
+        quarter_winners.push({
+          quarter_id: q.id,
+          name_ru: q.name_ru,
+          name_kk: q.name_kk,
+          winner_scenario_id: bestSc.id,
+          winner_name_ru: bestSc.name_ru,
+          winner_name_kk: bestSc.name_kk,
+        });
+      });
+    }
+    return { scenarios: items, winners, quarter_winners } as T;
   }
   if (cleanPath.includes('/routing-preview')) {
     const lon = Number(params.get('lon') || 65.489);

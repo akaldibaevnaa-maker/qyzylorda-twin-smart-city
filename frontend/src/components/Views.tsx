@@ -928,6 +928,32 @@ export const ComparisonView: React.FC<{
   const [showMethodModal, setShowMethodModal] = useState(false);
 
   const afterScenario = scenarios.find((s) => s.id === afterId) || baseline;
+  const baseKpis = baseline?.metrics_result?.kpis;
+  const afterKpis = afterScenario?.metrics_result?.kpis;
+  const afterDeltas = afterScenario?.metrics_result?.deltas_vs_baseline || {};
+
+  const renderDeltaBadge = (key: string, lowerBetter: boolean, unit: string) => {
+    const item = afterDeltas[key];
+    if (!item || afterScenario?.is_baseline || item.abs === 0) {
+      return (
+        <span className="px-2 py-0.5 rounded-full qt-card-soft border text-[10px] font-semibold qt-muted">
+          0 {unit}
+        </span>
+      );
+    }
+    const good = lowerBetter ? item.abs < 0 : item.abs > 0;
+    return (
+      <span
+        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+          good ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30' : 'bg-rose-500/15 text-rose-700 border border-rose-500/30'
+        }`}
+      >
+        {item.abs > 0 ? '+' : ''}
+        {item.abs} {unit} ({item.pct > 0 ? '+' : ''}
+        {item.pct}%)
+      </span>
+    );
+  };
 
   useEffect(() => {
     if (selectedIds.length === 0) return;
@@ -940,22 +966,35 @@ export const ComparisonView: React.FC<{
     );
   };
 
+  const maxWalkVal = Math.max(
+    18,
+    ...((compareData?.scenarios || []).map((s: any) => Number(s.kpis?.avg_walk_to_school_min || 0)))
+  );
+  const maxLoadVal = Math.max(
+    180,
+    ...((compareData?.scenarios || []).map((s: any) => Number(s.kpis?.max_school_load_pct || 0)))
+  );
+
   return (
-    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-5">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div className="p-2 md:p-4 max-w-7xl mx-auto space-y-5">
+      {/* Header & Controls */}
+      <div className="qt-card border rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
         <div>
-          <h2 className="text-xl font-bold text-white">{t.beforeAfterTitle}</h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <h2 className="text-xl font-extrabold flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-teal-600" />
+            {t.beforeAfterTitle}
+          </h2>
+          <p className="text-xs qt-muted mt-0.5">
             {lang === 'kk'
-              ? 'Бір картаны жылжытқанда екіншісі синхронды қозғалады.'
-              : 'Движение камеры на одной карте синхронно повторяется на второй.'}
+              ? 'Бір картаны жылжытқанда екіншісі синхронды қозғалады. Базалық нұсқамен нақты айырмашылықты талдаңыз.'
+              : 'Движение камеры синхронно повторяется на обеих 3D-картах. Выберите сценарий «После» для оценки эффекта.'}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={afterId}
             onChange={(e) => setAfterId(e.target.value)}
-            className="bg-[#0F1B2E] border border-teal-500/40 rounded-lg px-3 py-1.5 text-xs text-slate-100"
+            className="qt-input border border-teal-500/50 rounded-xl px-3 py-2 text-xs font-semibold shadow-sm"
           >
             {scenarios.map((s) => (
               <option key={s.id} value={s.id}>
@@ -965,13 +1004,72 @@ export const ComparisonView: React.FC<{
           </select>
           <button
             onClick={() => setShowMethodModal(true)}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs text-sky-200 flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl qt-card-soft border hover:border-teal-500 text-xs font-semibold flex items-center gap-1.5 transition"
           >
-            <BookOpen className="w-3.5 h-3.5" />
+            <BookOpen className="w-3.5 h-3.5 text-teal-600" />
             {t.methodologyBtn}
           </button>
         </div>
       </div>
+
+      {/* Executive 4-Card "До -> После" KPI Ribbon */}
+      {baseKpis && afterKpis && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="qt-card border rounded-2xl p-4 space-y-2 shadow-sm">
+            <div className="flex items-center justify-between text-xs qt-muted font-medium">
+              <span>{t.kpi_avgWalk}</span>
+              {renderDeltaBadge('avg_walk_to_school_min', true, t.minUnit)}
+            </div>
+            <div className="flex items-baseline gap-2 text-lg font-extrabold tabular-nums">
+              <span className="qt-muted text-sm line-through">{baseKpis.avg_walk_to_school_min}</span>
+              <ArrowRight className="w-4 h-4 text-teal-600 shrink-0" />
+              <span className="text-teal-600">{afterKpis.avg_walk_to_school_min} {t.minUnit}</span>
+            </div>
+          </div>
+
+          <div className="qt-card border rounded-2xl p-4 space-y-2 shadow-sm">
+            <div className="flex items-center justify-between text-xs qt-muted font-medium">
+              <span>{t.kpi_within15}</span>
+              {renderDeltaBadge('buildings_within_15min_pct', false, '%')}
+            </div>
+            <div className="flex items-baseline gap-2 text-lg font-extrabold tabular-nums">
+              <span className="qt-muted text-sm line-through">{baseKpis.buildings_within_15min_pct}%</span>
+              <ArrowRight className="w-4 h-4 text-sky-600 shrink-0" />
+              <span className="text-sky-600">
+                {afterKpis.buildings_within_15min_pct}% ({afterKpis.buildings_within_15min_count}/{afterKpis.buildings_total})
+              </span>
+            </div>
+          </div>
+
+          <div className="qt-card border rounded-2xl p-4 space-y-2 shadow-sm">
+            <div className="flex items-center justify-between text-xs qt-muted font-medium">
+              <span>{t.kpi_maxLoad}</span>
+              {renderDeltaBadge('max_school_load_pct', true, '%')}
+            </div>
+            <div className="flex items-baseline gap-2 text-lg font-extrabold tabular-nums">
+              <span className="qt-muted text-sm line-through">{baseKpis.max_school_load_pct}%</span>
+              <ArrowRight className="w-4 h-4 text-amber-600 shrink-0" />
+              <span className={afterKpis.max_school_load_pct > 110 ? 'text-rose-600' : 'text-emerald-600'}>
+                {afterKpis.max_school_load_pct}%
+              </span>
+            </div>
+          </div>
+
+          <div className="qt-card border rounded-2xl p-4 space-y-2 shadow-sm">
+            <div className="flex items-center justify-between text-xs qt-muted font-medium">
+              <span>{t.kpi_transitTrip} · {t.kpi_cost}</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 border border-amber-500/30 text-[10px] font-bold">
+                {afterKpis.estimated_cost_kzt_mln} {t.mlnKzt}
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2 text-lg font-extrabold tabular-nums">
+              <span className="qt-muted text-sm line-through">{baseKpis.avg_transit_trip_min}</span>
+              <ArrowRight className="w-4 h-4 text-violet-600 shrink-0" />
+              <span className="text-violet-600">{afterKpis.avg_transit_trip_min} {t.minUnit}</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Synchronized Split Maps */}
       <SplitCompareMaps
@@ -988,17 +1086,17 @@ export const ComparisonView: React.FC<{
       />
 
       {/* Multi-scenario checkboxes */}
-      <div className="flex flex-wrap items-center gap-2 bg-[#0F1B2E] border border-slate-700 rounded-xl p-3 text-xs">
-        <span className="text-slate-400 font-medium mr-2">
+      <div className="flex flex-wrap items-center gap-2 qt-card border rounded-2xl p-3 text-xs shadow-sm">
+        <span className="qt-muted font-bold mr-2">
           {lang === 'kk' ? 'Салыстыруға қосу:' : 'Сравнивать варианты:'}
         </span>
         {scenarios.map((s) => (
           <label
             key={s.id}
-            className={`px-2.5 py-1 rounded-lg border cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-xl border cursor-pointer flex items-center gap-1.5 font-semibold transition ${
               selectedIds.includes(s.id)
-                ? 'bg-teal-500/20 border-teal-400/60 text-teal-200'
-                : 'bg-slate-900 border-slate-700 text-slate-400'
+                ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                : 'qt-card-soft qt-soft hover:border-teal-500'
             }`}
           >
             <input
@@ -1012,129 +1110,242 @@ export const ComparisonView: React.FC<{
         ))}
       </div>
 
-      {/* Comparison Metrics Table */}
-      {compareData && (
-        <div className="bg-[#0F1B2E] border border-slate-700 rounded-xl p-4 overflow-x-auto space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-white">
-              {lang === 'kk' ? 'Көрсеткіштер кестесі (абс. және % айырма)' : 'Таблица показателей (абсолютная и % разница)'}
-            </h3>
-            <button
-              onClick={() => setShowMethodModal(true)}
-              className="text-xs text-teal-300 hover:underline flex items-center gap-1"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              {t.methodologyBtn}
-            </button>
-          </div>
-
-          <table className="w-full text-xs text-left">
-            <thead className="text-slate-400 border-b border-slate-800">
-              <tr>
-                <th className="py-2 pr-3">{lang === 'kk' ? 'Сценарий' : 'Сценарий'}</th>
-                <th className="py-2">{t.kpi_avgWalk}</th>
-                <th className="py-2">{t.kpi_within15}</th>
-                <th className="py-2">{t.kpi_maxLoad}</th>
-                <th className="py-2">{t.kpi_stopAccess}</th>
-                <th className="py-2">{t.kpi_transitTrip}</th>
-                <th className="py-2">{t.kpi_cost}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/80 tabular-nums">
-              {compareData.scenarios.map((sc: any) => {
-                const k = sc.kpis || {};
-                const d = sc.deltas_vs_baseline || {};
-                const fmtDelta = (key: string, lowerBetter: boolean, unit: string) => {
-                  const item = d[key];
-                  if (!item || sc.is_baseline || item.abs === 0) return null;
-                  const good = lowerBetter ? item.abs < 0 : item.abs > 0;
+      {/* Visual Scenario Charts + Detailed Comparison Table */}
+      {compareData && compareData.scenarios?.length > 0 && (
+        <div className="space-y-5">
+          {/* 3 Side-by-Side Visual Bar Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* Chart 1: Average Walk Time */}
+            <div className="qt-card border rounded-2xl p-4 space-y-3 shadow-sm">
+              <div className="text-xs font-bold flex items-center justify-between">
+                <span>{t.kpi_avgWalk}</span>
+                <span className="text-[10px] qt-muted">{lang === 'kk' ? 'Аз болған жақсы ↓' : 'Меньше — лучше ↓'}</span>
+              </div>
+              <div className="space-y-2.5 text-xs">
+                {compareData.scenarios.map((sc: any) => {
+                  const val = Number(sc.kpis?.avg_walk_to_school_min || 0);
+                  const wPct = Math.min(100, Math.round((val / maxWalkVal) * 100));
+                  const isWin = compareData.winners?.fastest_walk === sc.id;
                   return (
-                    <div className={`text-[10px] ${good ? 'text-emerald-400' : 'text-rose-400'}`}>
-                      {item.abs > 0 ? '+' : ''}
-                      {item.abs} {unit} ({item.pct > 0 ? '+' : ''}
-                      {item.pct}%)
+                    <div key={sc.id} className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="font-semibold truncate max-w-[190px]">
+                          {isWin ? '🏆 ' : ''}{lang === 'kk' ? sc.name_kk : sc.name_ru}
+                        </span>
+                        <span className="font-bold tabular-nums">{val} мин</span>
+                      </div>
+                      <div className="h-2.5 rounded-full qt-card-soft overflow-hidden border">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isWin ? 'bg-teal-500' : sc.is_baseline ? 'bg-slate-400' : 'bg-sky-500'
+                          }`}
+                          style={{ width: `${wPct}%` }}
+                        />
+                      </div>
                     </div>
                   );
-                };
-                return (
-                  <tr key={sc.id}>
-                    <td className="py-2.5 pr-3 font-semibold text-white">
-                      {lang === 'kk' ? sc.name_kk : sc.name_ru}
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {compareData.winners?.fastest_walk === sc.id && (
-                          <span className="px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 text-[10px]">
-                            {lang === 'kk' ? 'Ең жылдам жаяу' : 'Лучший путь'}
-                          </span>
-                        )}
-                        {compareData.winners?.lowest_max_school_load === sc.id && (
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">
-                            {lang === 'kk' ? 'Мин. жүктеме' : 'Мин. нагрузка'}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-2.5">
-                      <AnimatedNumber value={k.avg_walk_to_school_min || 0} decimals={2} suffix={` ${t.minUnit}`} reducedMotion={reducedMotion} />
-                      {fmtDelta('avg_walk_to_school_min', true, t.minUnit)}
-                    </td>
-                    <td className="py-2.5">
-                      {k.buildings_within_15min_count}/{k.buildings_total} ({k.buildings_within_15min_pct}%)
-                      {fmtDelta('buildings_within_15min_pct', false, '%')}
-                    </td>
-                    <td className="py-2.5">
-                      {k.max_school_load_pct}%
-                      {fmtDelta('max_school_load_pct', true, '%')}
-                    </td>
-                    <td className="py-2.5">
-                      {k.buildings_with_stop_access_count} (+{k.gained_stop_access_count}/-{k.lost_stop_access_count})
-                    </td>
-                    <td className="py-2.5">
-                      {k.avg_transit_trip_min} {t.minUnit}
-                      {fmtDelta('avg_transit_trip_min', true, t.minUnit)}
-                    </td>
-                    <td className="py-2.5 text-amber-300">
-                      {k.estimated_cost_kzt_mln} {t.mlnKzt}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          {/* Quarter Winners */}
-          {compareData.quarter_winners?.length > 0 && (
-            <div className="pt-3 border-t border-slate-800">
-              <div className="text-xs font-semibold text-slate-300 mb-2">
-                {lang === 'kk' ? 'Кварталдар бойынша жеңімпаздар:' : 'Лидер по кварталам:'}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-[11px]">
-                {compareData.quarter_winners.map((qw: any) => (
-                  <div key={qw.quarter_id} className="bg-slate-950/70 border border-slate-800 rounded-lg p-2">
-                    <div className="font-semibold text-sky-300">
-                      {lang === 'kk' ? qw.name_kk : qw.name_ru}
-                    </div>
-                    <div className="text-teal-300 mt-0.5">
-                      ★ {lang === 'kk' ? qw.winner_name_kk : qw.winner_name_ru}
-                    </div>
-                  </div>
-                ))}
+                })}
               </div>
             </div>
-          )}
+
+            {/* Chart 2: Within 15 min % */}
+            <div className="qt-card border rounded-2xl p-4 space-y-3 shadow-sm">
+              <div className="text-xs font-bold flex items-center justify-between">
+                <span>{t.kpi_within15}</span>
+                <span className="text-[10px] qt-muted">{lang === 'kk' ? 'Көп болған жақсы ↑' : 'Выше — лучше ↑'}</span>
+              </div>
+              <div className="space-y-2.5 text-xs">
+                {compareData.scenarios.map((sc: any) => {
+                  const val = Number(sc.kpis?.buildings_within_15min_pct || 0);
+                  const isWin = compareData.winners?.highest_15min_coverage === sc.id;
+                  return (
+                    <div key={sc.id} className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="font-semibold truncate max-w-[190px]">
+                          {isWin ? '🏆 ' : ''}{lang === 'kk' ? sc.name_kk : sc.name_ru}
+                        </span>
+                        <span className="font-bold tabular-nums">{val}%</span>
+                      </div>
+                      <div className="h-2.5 rounded-full qt-card-soft overflow-hidden border">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isWin ? 'bg-emerald-500' : sc.is_baseline ? 'bg-slate-400' : 'bg-sky-500'
+                          }`}
+                          style={{ width: `${Math.min(100, val)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Chart 3: Max School Load % */}
+            <div className="qt-card border rounded-2xl p-4 space-y-3 shadow-sm">
+              <div className="text-xs font-bold flex items-center justify-between">
+                <span>{t.kpi_maxLoad}</span>
+                <span className="text-[10px] qt-muted">{lang === 'kk' ? 'Норма ≤100%' : 'Норма ≤100%'}</span>
+              </div>
+              <div className="space-y-2.5 text-xs">
+                {compareData.scenarios.map((sc: any) => {
+                  const val = Number(sc.kpis?.max_school_load_pct || 0);
+                  const wPct = Math.min(100, Math.round((val / maxLoadVal) * 100));
+                  const isWin = compareData.winners?.lowest_max_school_load === sc.id;
+                  return (
+                    <div key={sc.id} className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="font-semibold truncate max-w-[190px]">
+                          {isWin ? '🏫 ' : ''}{lang === 'kk' ? sc.name_kk : sc.name_ru}
+                        </span>
+                        <span className={`font-bold tabular-nums ${val > 110 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                          {val}%
+                        </span>
+                      </div>
+                      <div className="h-2.5 rounded-full qt-card-soft overflow-hidden border">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            isWin ? 'bg-emerald-500' : val > 120 ? 'bg-rose-500' : 'bg-amber-500'
+                          }`}
+                          style={{ width: `${wPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Detailed KPI Matrix Table */}
+          <div className="qt-card border rounded-2xl p-4 overflow-x-auto space-y-4 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">
+                {lang === 'kk' ? 'Көрсеткіштер кестесі (абс. және % айырма)' : 'Сводная таблица показателей (абсолютная и % разница)'}
+              </h3>
+              <button
+                onClick={() => setShowMethodModal(true)}
+                className="text-xs text-teal-600 font-semibold hover:underline flex items-center gap-1"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                {t.methodologyBtn}
+              </button>
+            </div>
+
+            <table className="w-full text-xs text-left">
+              <thead className="qt-muted border-b">
+                <tr>
+                  <th className="py-2 pr-3">{lang === 'kk' ? 'Сценарий' : 'Сценарий'}</th>
+                  <th className="py-2">{t.kpi_avgWalk}</th>
+                  <th className="py-2">{t.kpi_within15}</th>
+                  <th className="py-2">{t.kpi_maxLoad}</th>
+                  <th className="py-2">{t.kpi_stopAccess}</th>
+                  <th className="py-2">{t.kpi_transitTrip}</th>
+                  <th className="py-2">{t.kpi_cost}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y tabular-nums">
+                {compareData.scenarios.map((sc: any) => {
+                  const k = sc.kpis || {};
+                  const d = sc.deltas_vs_baseline || {};
+                  const fmtDelta = (key: string, lowerBetter: boolean, unit: string) => {
+                    const item = d[key];
+                    if (!item || sc.is_baseline || item.abs === 0) return null;
+                    const good = lowerBetter ? item.abs < 0 : item.abs > 0;
+                    return (
+                      <div className={`text-[10px] font-semibold ${good ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {item.abs > 0 ? '+' : ''}
+                        {item.abs} {unit} ({item.pct > 0 ? '+' : ''}
+                        {item.pct}%)
+                      </div>
+                    );
+                  };
+                  return (
+                    <tr key={sc.id} className="hover:bg-teal-500/5">
+                      <td className="py-2.5 pr-3 font-bold">
+                        {lang === 'kk' ? sc.name_kk : sc.name_ru}
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {compareData.winners?.fastest_walk === sc.id && (
+                            <span className="px-1.5 py-0.5 rounded bg-teal-500/15 border border-teal-500/30 text-teal-800 text-[10px] font-semibold">
+                              🏆 {lang === 'kk' ? 'Ең жылдам жаяу' : 'Лучший путь'}
+                            </span>
+                          )}
+                          {compareData.winners?.lowest_max_school_load === sc.id && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 text-[10px] font-semibold">
+                              🏫 {lang === 'kk' ? 'Мин. жүктеме' : 'Мин. нагрузка'}
+                            </span>
+                          )}
+                          {compareData.winners?.best_transit_time === sc.id && (
+                            <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-800 text-[10px] font-semibold">
+                              🚌 {lang === 'kk' ? 'Жылдам көлік' : 'Лучший транспорт'}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 font-semibold">
+                        <AnimatedNumber value={k.avg_walk_to_school_min || 0} decimals={2} suffix={` ${t.minUnit}`} reducedMotion={reducedMotion} />
+                        {fmtDelta('avg_walk_to_school_min', true, t.minUnit)}
+                      </td>
+                      <td className="py-2.5 font-semibold">
+                        {k.buildings_within_15min_count}/{k.buildings_total} ({k.buildings_within_15min_pct}%)
+                        {fmtDelta('buildings_within_15min_pct', false, '%')}
+                      </td>
+                      <td className="py-2.5 font-semibold">
+                        <span className={k.max_school_load_pct > 110 ? 'text-rose-600' : 'text-emerald-700'}>
+                          {k.max_school_load_pct}%
+                        </span>
+                        {fmtDelta('max_school_load_pct', true, '%')}
+                      </td>
+                      <td className="py-2.5">
+                        {k.buildings_with_stop_access_count} (+{k.gained_stop_access_count}/-{k.lost_stop_access_count})
+                      </td>
+                      <td className="py-2.5 font-semibold">
+                        {k.avg_transit_trip_min} {t.minUnit}
+                        {fmtDelta('avg_transit_trip_min', true, t.minUnit)}
+                      </td>
+                      <td className="py-2.5 text-amber-700 font-bold">
+                        {k.estimated_cost_kzt_mln} {t.mlnKzt}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {/* Quarter Winners */}
+            {compareData.quarter_winners?.length > 0 && (
+              <div className="pt-3 border-t">
+                <div className="text-xs font-bold mb-2">
+                  {lang === 'kk' ? 'Кварталдар бойынша жеңімпаздар:' : 'Лидер эффективности по кварталам:'}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-[11px]">
+                  {compareData.quarter_winners.map((qw: any) => (
+                    <div key={qw.quarter_id} className="qt-card-soft border rounded-xl p-2.5">
+                      <div className="font-bold text-sky-700">
+                        {lang === 'kk' ? qw.name_kk : qw.name_ru}
+                      </div>
+                      <div className="text-teal-700 font-semibold mt-1">
+                        ★ {lang === 'kk' ? qw.winner_name_kk : qw.winner_name_ru}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
       {/* Methodology Modal */}
       {showMethodModal && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#0F1B2E] border border-slate-600 rounded-2xl max-w-xl w-full p-5 space-y-3 text-xs shadow-2xl">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="qt-card border rounded-2xl max-w-xl w-full p-5 space-y-3 text-xs shadow-2xl">
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-bold text-white">{t.methodologyTitle}</h3>
-              <button aria-label="Close" onClick={() => setShowMethodModal(false)} className="p-1 text-slate-400 hover:text-white">
+              <h3 className="text-base font-bold">{t.methodologyTitle}</h3>
+              <button aria-label="Close" onClick={() => setShowMethodModal(false)} className="p-1 qt-muted hover:text-teal-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="space-y-2 text-slate-300 leading-relaxed">
+            <div className="space-y-2 qt-soft leading-relaxed">
               <p>
                 <b>1. {lang === 'kk' ? 'Жаяу желі (Дейкстра)' : 'Пешеходный граф (Дейкстра)'}:</b>{' '}
                 {lang === 'kk'
@@ -1181,11 +1392,11 @@ export const ReportsView: React.FC<{
   const schools = scenario?.metrics_result?.schools_load || [];
 
   return (
-    <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5">
+    <div className="p-2 md:p-4 max-w-5xl mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 no-print">
         <div>
-          <h2 className="text-xl font-bold text-white">{t.nav_reports}</h2>
-          <p className="text-xs text-slate-400">
+          <h2 className="text-xl font-bold">{t.nav_reports}</h2>
+          <p className="text-xs qt-muted">
             {lang === 'kk'
               ? 'Сценарий бойынша ресми есеп, карта суреті, PDF басып шығару және CSV экспорт.'
               : 'Отчёт по сценарию со снимком карты, показателями, допущениями, PDF и CSV.'}
@@ -1194,15 +1405,15 @@ export const ReportsView: React.FC<{
         <div className="flex flex-wrap gap-2">
           <button
             onClick={onCaptureSnapshot}
-            className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-sky-200 flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl qt-card border hover:border-teal-500 text-xs font-semibold flex items-center gap-1.5"
           >
-            <Camera className="w-4 h-4" />
+            <Camera className="w-4 h-4 text-sky-600" />
             {t.captureSnapshot}
           </button>
           {scenario && (
             <a
               href={api.getCsvExportUrl(scenario.id, lang)}
-              className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-teal-500/40 text-xs font-semibold text-teal-200 flex items-center gap-1.5"
+              className="px-3 py-2 rounded-xl qt-card border border-teal-500/40 text-xs font-semibold text-teal-700 flex items-center gap-1.5"
             >
               <Download className="w-4 h-4" />
               {t.exportCsv}
@@ -1210,7 +1421,7 @@ export const ReportsView: React.FC<{
           )}
           <button
             onClick={() => window.print()}
-            className="px-4 py-2 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5 shadow"
           >
             <Printer className="w-4 h-4" />
             {t.printPdf}
@@ -1219,31 +1430,31 @@ export const ReportsView: React.FC<{
       </div>
 
       {/* Printable Report Sheet */}
-      <div className="bg-[#0F1B2E] border border-slate-700 rounded-2xl p-6 space-y-5 print-only-clean">
-        <div className="border-b border-slate-700 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="qt-card border rounded-2xl p-6 space-y-5 print-only-clean shadow-sm">
+        <div className="border-b pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <div className="text-xs text-teal-400 font-semibold uppercase tracking-wider">
+            <div className="text-xs text-teal-600 font-semibold uppercase tracking-wider">
               {t.brand} · {new Date().toLocaleDateString()}
             </div>
-            <h1 className="text-lg font-bold text-white mt-1">
+            <h1 className="text-lg font-bold mt-1">
               {scenario ? (lang === 'kk' ? scenario.name_kk : scenario.name_ru) : '—'}
             </h1>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs qt-muted mt-1">
               {scenario ? (lang === 'kk' ? scenario.description_kk : scenario.description_ru) : ''}
             </p>
           </div>
-          <div className="text-xs font-semibold text-sky-300 bg-slate-950/60 px-3 py-1.5 rounded-lg border border-slate-700 self-start">
+          <div className="text-xs font-semibold text-teal-700 qt-card-soft px-3 py-1.5 rounded-lg border self-start">
             {t.authorsLabel}
           </div>
         </div>
 
         {/* Map Snapshot */}
         {mapSnapshotUrl ? (
-          <div className="rounded-xl overflow-hidden border border-slate-700">
+          <div className="rounded-xl overflow-hidden border">
             <img src={mapSnapshotUrl} alt="3D Map Snapshot" className="w-full max-h-72 object-cover" />
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-xs text-slate-400">
+          <div className="rounded-xl border border-dashed p-6 text-center text-xs qt-muted">
             {lang === 'kk'
               ? '3D-карта бөлімінде немесе жоғарыдағы батырмамен карта суретін түсіріңіз.'
               : 'Нажмите «Снимок 3D-карты» или откройте вкладку 3D-карты для автоматического захвата снимка.'}
@@ -1253,27 +1464,27 @@ export const ReportsView: React.FC<{
         {/* KPI Grid */}
         {kpis && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="bg-slate-950/60 p-3 rounded-lg border border-slate-800">
-              <div className="text-slate-400">{t.kpi_avgWalk}</div>
-              <div className="text-base font-bold text-teal-300 mt-0.5">
+            <div className="qt-card-soft p-3 rounded-xl border">
+              <div className="qt-muted">{t.kpi_avgWalk}</div>
+              <div className="text-base font-bold text-teal-600 mt-0.5">
                 {kpis.avg_walk_to_school_min} {t.minUnit}
               </div>
             </div>
-            <div className="bg-slate-950/60 p-3 rounded-lg border border-slate-800">
-              <div className="text-slate-400">{t.kpi_within15}</div>
-              <div className="text-base font-bold text-white mt-0.5">
+            <div className="qt-card-soft p-3 rounded-xl border">
+              <div className="qt-muted">{t.kpi_within15}</div>
+              <div className="text-base font-bold mt-0.5">
                 {kpis.buildings_within_15min_count}/{kpis.buildings_total} ({kpis.buildings_within_15min_pct}%)
               </div>
             </div>
-            <div className="bg-slate-950/60 p-3 rounded-lg border border-slate-800">
-              <div className="text-slate-400">{t.kpi_maxLoad}</div>
-              <div className="text-base font-bold text-amber-300 mt-0.5">
+            <div className="qt-card-soft p-3 rounded-xl border">
+              <div className="qt-muted">{t.kpi_maxLoad}</div>
+              <div className="text-base font-bold text-amber-600 mt-0.5">
                 {kpis.max_school_load_pct}%
               </div>
             </div>
-            <div className="bg-slate-950/60 p-3 rounded-lg border border-slate-800">
-              <div className="text-slate-400">{t.kpi_cost}</div>
-              <div className="text-base font-bold text-sky-300 mt-0.5">
+            <div className="qt-card-soft p-3 rounded-xl border">
+              <div className="qt-muted">{t.kpi_cost}</div>
+              <div className="text-base font-bold text-sky-600 mt-0.5">
                 {kpis.estimated_cost_kzt_mln} {t.mlnKzt}
               </div>
             </div>
@@ -1282,11 +1493,11 @@ export const ReportsView: React.FC<{
 
         {/* Quarters Table */}
         <div className="overflow-x-auto">
-          <h3 className="text-sm font-bold text-white mb-2">
+          <h3 className="text-sm font-bold mb-2">
             {lang === 'kk' ? 'Кварталдар бойынша нәтижелер' : 'Показатели по кварталам'}
           </h3>
           <table className="w-full text-xs text-left">
-            <thead className="text-slate-400 border-b border-slate-700">
+            <thead className="qt-muted border-b">
               <tr>
                 <th className="py-2">{lang === 'kk' ? 'Квартал' : 'Квартал'}</th>
                 <th className="py-2">{lang === 'kk' ? 'Мектепке' : 'К школе'}</th>
@@ -1294,7 +1505,7 @@ export const ReportsView: React.FC<{
                 <th className="py-2">{lang === 'kk' ? 'Дельта' : 'Дельта'}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y">
               {quarters.map((q) => (
                 <tr key={q.id}>
                   <td className="py-1.5 font-medium">{lang === 'kk' ? q.name_kk : q.name_ru}</td>
@@ -1410,13 +1621,13 @@ export const DataSourcesAndAdminView: React.FC<{
   };
 
   return (
-    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
+    <div className="p-2 md:p-4 max-w-7xl mx-auto space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <Shield className="w-5 h-5 text-teal-400" />
+        <h2 className="text-xl font-bold flex items-center gap-2">
+          <Shield className="w-5 h-5 text-teal-600" />
           {t.nav_sources}
         </h2>
-        <p className="text-xs text-slate-400 mt-0.5">
+        <p className="text-xs qt-muted mt-0.5">
           {lang === 'kk'
             ? 'Деректер жинағының тізілімі, GeoJSON/CSV импорты және рөлдерді басқару.'
             : 'Реестр наборов данных, импорт GeoJSON/CSV с проверкой формата и администрирование ролей.'}
@@ -1426,16 +1637,16 @@ export const DataSourcesAndAdminView: React.FC<{
       {/* Dataset Registry */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {datasets.map((d) => (
-          <div key={d.id} className="bg-[#0F1B2E] border border-slate-700 rounded-xl p-4 space-y-2 text-xs">
+          <div key={d.id} className="qt-card border rounded-2xl p-4 space-y-2 text-xs shadow-sm">
             <div className="flex items-start justify-between gap-2">
-              <h3 className="font-bold text-white">{lang === 'kk' ? d.name_kk : d.name_ru}</h3>
+              <h3 className="font-bold text-sm">{lang === 'kk' ? d.name_kk : d.name_ru}</h3>
               <span
-                className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                   d.data_type === 'source'
-                    ? 'bg-emerald-500/20 text-emerald-300'
+                    ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/30'
                     : d.data_type === 'demo'
-                    ? 'bg-amber-500/20 text-amber-300'
-                    : 'bg-sky-500/20 text-sky-300'
+                    ? 'bg-amber-500/15 text-amber-800 border border-amber-500/30'
+                    : 'bg-sky-500/15 text-sky-800 border border-sky-500/30'
                 }`}
               >
                 {d.data_type === 'source'
@@ -1445,12 +1656,12 @@ export const DataSourcesAndAdminView: React.FC<{
                   : t.dataType_estimated}
               </span>
             </div>
-            <div className="text-slate-300">
-              {d.source_org} · <span className="text-slate-400">{d.updated_date}</span> ·{' '}
-              <span className="text-teal-300 font-semibold">{d.coverage_pct}%</span> ({d.record_count}{' '}
+            <div className="qt-soft">
+              {d.source_org} · <span className="qt-muted">{d.updated_date}</span> ·{' '}
+              <span className="text-teal-600 font-bold">{d.coverage_pct}%</span> ({d.record_count}{' '}
               {lang === 'kk' ? 'жазба' : 'зап.'})
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] qt-muted">
               {lang === 'kk' ? d.assumptions_kk : d.assumptions_ru}
             </p>
           </div>
@@ -1459,13 +1670,13 @@ export const DataSourcesAndAdminView: React.FC<{
 
       {/* Importer & Admin Panels */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-[#0F1B2E] border border-slate-700 rounded-xl p-4 space-y-3 text-xs">
-          <div className="font-bold text-white flex items-center gap-2 text-sm">
-            <Upload className="w-4 h-4 text-teal-400" />
+        <div className="qt-card border rounded-2xl p-4 space-y-3 text-xs shadow-sm">
+          <div className="font-bold flex items-center gap-2 text-sm">
+            <Upload className="w-4 h-4 text-teal-600" />
             {t.importTitle}
           </div>
           {!isAdmin && (
-            <div className="p-2.5 rounded-lg bg-amber-950/40 border border-amber-500/30 text-amber-300">
+            <div className="p-2.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-800">
               {lang === 'kk'
                 ? 'Импорт тек Әкімші рөліне қолжетімді (жоғарыдан рөлді ауыстырыңыз).'
                 : 'Импорт доступен только роли «Администратор» (переключите роль в верхней панели).'}
@@ -1475,7 +1686,7 @@ export const DataSourcesAndAdminView: React.FC<{
             <select
               value={format}
               onChange={(e) => setFormat(e.target.value as 'csv' | 'geojson')}
-              className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100"
+              className="qt-input border rounded-lg px-2.5 py-1.5"
             >
               <option value="csv">
                 {lang === 'kk' ? 'CSV (мектептер / аялдамалар)' : 'CSV (школы / остановки)'}
@@ -1485,7 +1696,7 @@ export const DataSourcesAndAdminView: React.FC<{
             <select
               value={territoryId}
               onChange={(e) => setTerritoryId(e.target.value)}
-              className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100"
+              className="qt-input border rounded-lg px-2.5 py-1.5"
             >
               {territories.map((tr) => (
                 <option key={tr.id} value={tr.id}>
@@ -1496,7 +1707,7 @@ export const DataSourcesAndAdminView: React.FC<{
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100"
+              className="qt-input border rounded-lg px-2.5 py-1.5"
             >
               <option value="schools">{lang === 'kk' ? 'Мектептер' : 'Школы'}</option>
               <option value="stops">{lang === 'kk' ? 'Аялдамалар' : 'Остановки'}</option>
@@ -1504,7 +1715,7 @@ export const DataSourcesAndAdminView: React.FC<{
             <select
               value={dataType}
               onChange={(e) => setDataType(e.target.value)}
-              className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100"
+              className="qt-input border rounded-lg px-2.5 py-1.5"
             >
               <option value="source">{t.dataType_source}</option>
               <option value="estimated">{t.dataType_estimated}</option>
@@ -1515,36 +1726,36 @@ export const DataSourcesAndAdminView: React.FC<{
             type="text"
             value={sourceOrg}
             onChange={(e) => setSourceOrg(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-100"
+            className="w-full qt-input border rounded-lg px-2.5 py-1.5"
           />
           <textarea
             rows={5}
             value={rawContent}
             onChange={(e) => setRawContent(e.target.value)}
-            className="w-full font-mono text-[11px] bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-slate-200"
+            className="w-full font-mono text-[11px] qt-input border rounded-lg p-2.5"
           />
           <button
             disabled={!isAdmin}
             onClick={handleImport}
-            className="px-4 py-2 rounded-lg bg-teal-500 hover:bg-teal-400 disabled:opacity-40 text-slate-950 font-bold"
+            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 disabled:opacity-40 text-white font-bold shadow"
           >
             {t.runImport}
           </button>
 
           {importErr && (
-            <div className="text-rose-400 bg-rose-950/30 p-2 rounded border border-rose-500/30">
+            <div className="text-rose-700 bg-rose-500/15 p-2 rounded border border-rose-500/30">
               {importErr}
             </div>
           )}
           {importRes && (
-            <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-1.5">
-              <div className="flex items-center gap-2 text-emerald-400 font-semibold">
+            <div className="qt-card-soft border rounded-lg p-3 space-y-1.5">
+              <div className="flex items-center gap-2 text-emerald-700 font-semibold">
                 <CheckCircle2 className="w-4 h-4" />
                 {lang === 'kk' ? 'Импортталды' : 'Импортировано'}: {importRes.imported_count} |{' '}
                 {lang === 'kk' ? 'Қателер' : 'Ошибок'}: {importRes.error_count}
               </div>
               {importRes.errors?.map((e: any, i: number) => (
-                <div key={i} className="text-amber-300 flex items-center gap-1.5">
+                <div key={i} className="text-amber-700 flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   Строка {e.row}: {lang === 'kk' ? e.error_kk : e.error_ru}
                 </div>
@@ -1554,13 +1765,13 @@ export const DataSourcesAndAdminView: React.FC<{
         </div>
 
         {/* Admin User & Role Management */}
-        <div className="bg-[#0F1B2E] border border-slate-700 rounded-xl p-4 space-y-3 text-xs">
-          <div className="font-bold text-white flex items-center gap-2 text-sm">
-            <Users className="w-4 h-4 text-sky-400" />
+        <div className="qt-card border rounded-2xl p-4 space-y-3 text-xs shadow-sm">
+          <div className="font-bold flex items-center gap-2 text-sm">
+            <Users className="w-4 h-4 text-sky-600" />
             {lang === 'kk' ? 'Пайдаланушылар мен рөлдер' : 'Управление пользователями и правами'}
           </div>
           {!isAdmin ? (
-            <div className="text-slate-400">
+            <div className="qt-muted">
               {lang === 'kk'
                 ? 'Пайдаланушыларды басқару үшін Әкімші рөлі қажет.'
                 : 'Переключитесь на роль «Администратор» для управления пользователями и аудитом.'}
@@ -1571,13 +1782,13 @@ export const DataSourcesAndAdminView: React.FC<{
                 {users.map((u) => (
                   <div
                     key={u.id}
-                    className="flex items-center justify-between bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2"
+                    className="flex items-center justify-between qt-card-soft border rounded-lg px-3 py-2"
                   >
                     <div>
-                      <div className="font-semibold text-white">
+                      <div className="font-bold">
                         {lang === 'kk' ? u.full_name_kk : u.full_name_ru}
                       </div>
-                      <div className="text-[10px] text-slate-400">@{u.username}</div>
+                      <div className="text-[10px] qt-muted">@{u.username}</div>
                     </div>
                     <select
                       value={u.role}
@@ -1585,9 +1796,11 @@ export const DataSourcesAndAdminView: React.FC<{
                         await api.updateUserRole(u.id, e.target.value);
                         setUsers(await api.getUsers());
                       }}
-                      className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200"
+                      className="qt-input border rounded px-2 py-1"
                     >
                       <option value="resident">{t.role_resident}</option>
+                      <option value="dispatcher">{t.role_dispatcher}</option>
+                      <option value="carrier">{t.role_carrier}</option>
                       <option value="analyst">{t.role_analyst}</option>
                       <option value="admin">{t.role_admin}</option>
                     </select>
@@ -1595,16 +1808,16 @@ export const DataSourcesAndAdminView: React.FC<{
                 ))}
               </div>
               {auditLogs.length > 0 && (
-                <div className="pt-2 border-t border-slate-800">
-                  <div className="font-semibold text-slate-300 mb-1.5">
+                <div className="pt-2 border-t">
+                  <div className="font-semibold qt-soft mb-1.5">
                     {lang === 'kk' ? 'Соңғы әрекеттер журналы' : 'Журнал действий'}
                   </div>
-                  <div className="space-y-1 max-h-36 overflow-y-auto text-[11px] text-slate-400">
+                  <div className="space-y-1 max-h-36 overflow-y-auto text-[11px] qt-muted">
                     {auditLogs.slice(0, 8).map((l) => (
                       <div key={l.id}>
-                        <span className="text-sky-300">{l.actor_id}</span> ({l.actor_role}) →{' '}
-                        <span className="text-slate-200">{l.action}</span>{' '}
-                        <span className="text-slate-500">{l.target_id}</span>
+                        <span className="text-sky-700 font-semibold">{l.actor_id}</span> ({l.actor_role}) →{' '}
+                        <span className="font-semibold">{l.action}</span>{' '}
+                        <span>{l.target_id}</span>
                       </div>
                     ))}
                   </div>

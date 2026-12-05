@@ -156,6 +156,7 @@ function renderScenarioOnMap(
 }
 
 export const SplitCompareMaps: React.FC<Props> = ({
+  lang,
   theme = 'twilight',
   beforeScenario,
   afterScenario,
@@ -269,29 +270,39 @@ export const SplitCompareMaps: React.FC<Props> = ({
   }, [beforeScenario, afterScenario, lowDetailMode]);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 h-[360px] md:h-[420px]">
-      <div className="relative rounded-xl overflow-hidden border border-slate-700/70">
-        <div ref={leftRef} className="w-full h-full" />
-        <div
-          className={`absolute top-3 left-3 px-3 py-1 rounded-full border text-xs font-semibold shadow-md ${
-            theme === 'daylight'
-              ? 'bg-white/95 border-slate-300 text-slate-900'
-              : 'bg-slate-950/90 border-slate-700 text-slate-100'
-          }`}
-        >
-          {beforeLabel}
+    <div className="space-y-2">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 h-[340px] md:h-[390px]">
+        <div className="relative rounded-2xl overflow-hidden qt-card border shadow-sm">
+          <div ref={leftRef} className="w-full h-full" />
+          <div
+            className={`absolute top-3 left-3 px-3 py-1 rounded-full border text-xs font-bold shadow-md ${
+              theme === 'daylight'
+                ? 'bg-white/95 border-slate-300 text-slate-900'
+                : 'bg-slate-950/90 border-slate-700 text-slate-100'
+            }`}
+          >
+            {beforeLabel}
+          </div>
+          <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-white/90 text-slate-800 border border-slate-200 text-[10px] font-semibold shadow flex items-center gap-2">
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block" />{lang === 'kk' ? 'Мектеп' : 'Школа'}</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block" />{lang === 'kk' ? 'Жүктеме >100%' : 'Перегрузка'}</span>
+          </div>
         </div>
-      </div>
-      <div className="relative rounded-xl overflow-hidden border border-teal-500/40">
-        <div ref={rightRef} className="w-full h-full" />
-        <div
-          className={`absolute top-3 left-3 px-3 py-1 rounded-full border text-xs font-semibold shadow-md ${
-            theme === 'daylight'
-              ? 'bg-teal-50/95 border-teal-400 text-teal-900'
-              : 'bg-teal-950/90 border-teal-500/50 text-teal-100'
-          }`}
-        >
-          {afterLabel}
+        <div className="relative rounded-2xl overflow-hidden qt-card border-2 border-teal-500/45 shadow-sm">
+          <div ref={rightRef} className="w-full h-full" />
+          <div
+            className={`absolute top-3 left-3 px-3 py-1 rounded-full border text-xs font-bold shadow-md ${
+              theme === 'daylight'
+                ? 'bg-teal-50/95 border-teal-400 text-teal-900'
+                : 'bg-teal-950/90 border-teal-500/50 text-teal-100'
+            }`}
+          >
+            {afterLabel}
+          </div>
+          <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-white/90 text-slate-800 border border-teal-300 text-[10px] font-semibold shadow flex items-center gap-2">
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block" />{lang === 'kk' ? 'Жоба/өзгеріс' : 'Новые объекты'}</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-teal-400 inline-block" />{lang === 'kk' ? 'Изохрона 5–15м' : 'Доступность 5–15м'}</span>
+          </div>
         </div>
       </div>
     </div>
