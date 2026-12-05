@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <rect width="800" height="450" fill="#102236"/>
+  <rect y="335" width="800" height="115" fill="#182738"/>
+  <rect x="130" y="135" width="540" height="200" rx="6" fill="#283d59" stroke="#14b8a6" stroke-width="2"/>
+  <rect x="335" y="95" width="130" height="40" rx="3" fill="#1e3a5f"/>
+  <text x="400" y="121" text-anchor="middle" fill="#2dd4bf" font-family="sans-serif" font-size="18" font-weight="700">МЕКТЕП / ШКОЛА</text>
+  <rect x="175" y="170" width="90" height="50" fill="#38bdf8" opacity="0.35"/>
+  <rect x="355" y="170" width="90" height="50" fill="#38bdf8" opacity="0.35"/>
+  <rect x="535" y="170" width="90" height="50" fill="#38bdf8" opacity="0.35"/>
+  <text x="400" y="386" text-anchor="middle" fill="#e2e8f0" font-family="sans-serif" font-size="20" font-weight="600">Учебное заведение г. Кызылорды</text>
+  <text x="400" y="414" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="14">Локальная копия карточки при отсутствии сети</text>
+</svg>
