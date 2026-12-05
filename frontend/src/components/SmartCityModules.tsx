@@ -38,6 +38,21 @@ const STATUS_LABELS: Record<string, { ru: string; kk: string; cls: string }> = {
   resolved: { ru: 'Устранено', kk: 'Жойылды', cls: 'bg-emerald-500/20 text-emerald-700 border-emerald-500/50' },
 };
 
+const TRIP_DAY_LABELS: Record<string, { ru: string; kk: string }> = {
+  monday: { ru: 'Пн', kk: 'Дс' },
+  tuesday: { ru: 'Вт', kk: 'Сс' },
+  wednesday: { ru: 'Ср', kk: 'Ср' },
+  thursday: { ru: 'Чт', kk: 'Бс' },
+  friday: { ru: 'Пт', kk: 'Жм' },
+  saturday: { ru: 'Сб', kk: 'Сб' },
+  sunday: { ru: 'Вс', kk: 'Жс' },
+};
+
+const TRIP_STATUS_LABELS: Record<string, { ru: string; kk: string }> = {
+  scheduled: { ru: 'По расписанию', kk: 'Кесте бойынша' },
+  pending: { ru: 'В ожидании', kk: 'Күтуде' },
+};
+
 // ==================== MODULE 1: «ЖОЛ МЕН ИНФРАҚҰРЫЛЫМ» ====================
 export const DefectsModuleView: React.FC<{
   lang: Lang;
@@ -45,8 +60,9 @@ export const DefectsModuleView: React.FC<{
   pickedCoord: { lon: number; lat: number } | null;
   onPickOnMainMap: () => void;
   onFlyTo: (lon: number, lat: number, zoom?: number) => void;
+  onEscalateToJolImpact?: (hint: { address: string; lon: number; lat: number }) => void;
   onDataChanged: () => void;
-}> = ({ lang, role, pickedCoord, onPickOnMainMap, onFlyTo, onDataChanged }) => {
+}> = ({ lang, role, pickedCoord, onPickOnMainMap, onFlyTo, onEscalateToJolImpact, onDataChanged }) => {
   const [data, setData] = useState<any>({ reports: [], suggested_clusters: [], incidents: [] });
   const [address, setAddress] = useState(
     lang === 'kk' ? 'Қорқыт Ата к-сі, 74' : 'ул. Коркыт Ата, 74'
@@ -55,10 +71,31 @@ export const DefectsModuleView: React.FC<{
   const [lon, setLon] = useState('65.4893');
   const [lat, setLat] = useState('44.8565');
   const [photoData, setPhotoData] = useState<string | null>(null);
+  const [photoName, setPhotoName] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [lastSubmitted, setLastSubmitted] = useState<any | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
-  const [crewInput, setCrewInput] = useState('Бригада №1 (Дорсервис Кызылорда)');
+  const [crewInput, setCrewInput] = useState(
+    lang === 'kk' ? '№1 бригада (Қызылорда Жол қызметі)' : 'Бригада №1 (Дорсервис Кызылорда)'
+  );
+
+  useEffect(() => {
+    setAddress((prev) => {
+      if (prev === 'ул. Коркыт Ата, 74' || prev === 'Қорқыт Ата к-сі, 74') {
+        return lang === 'kk' ? 'Қорқыт Ата к-сі, 74' : 'ул. Коркыт Ата, 74';
+      }
+      return prev;
+    });
+    setCrewInput((prev) => {
+      if (
+        prev === 'Бригада №1 (Дорсервис Кызылорда)' ||
+        prev === '№1 бригада (Қызылорда Жол қызметі)'
+      ) {
+        return lang === 'kk' ? '№1 бригада (Қызылорда Жол қызметі)' : 'Бригада №1 (Дорсервис Кызылорда)';
+      }
+      return prev;
+    });
+  }, [lang]);
 
   const isDispatcher = role === 'dispatcher' || role === 'admin' || role === 'analyst';
 
@@ -85,6 +122,7 @@ export const DefectsModuleView: React.FC<{
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPhotoName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') setPhotoData(reader.result);
@@ -110,6 +148,7 @@ export const DefectsModuleView: React.FC<{
       setLastSubmitted(res);
       setDescription('');
       setPhotoData(null);
+      setPhotoName(null);
       await reload();
       onDataChanged();
     } catch (err: any) {
@@ -269,19 +308,31 @@ export const DefectsModuleView: React.FC<{
               {photoData && (
                 <button
                   type="button"
-                  onClick={() => setPhotoData(null)}
+                  onClick={() => {
+                    setPhotoData(null);
+                    setPhotoName(null);
+                  }}
                   className="text-[11px] text-rose-600 hover:underline"
                 >
                   {lang === 'kk' ? 'Фотосыз жіберу' : 'Убрать фото'}
                 </button>
               )}
             </div>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoUpload}
-              className="block w-full text-[11px] qt-muted file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-teal-600 file:text-white file:font-semibold"
-            />
+            <label className="flex items-center gap-2.5 w-full cursor-pointer">
+              <span className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-semibold shrink-0 transition">
+                <Camera className="w-3.5 h-3.5" />
+                {lang === 'kk' ? 'Фото таңдау' : 'Выбрать фото'}
+              </span>
+              <span className="text-[11px] qt-muted truncate">
+                {photoName || (lang === 'kk' ? 'Файл таңдалмады (фотосыз болады)' : 'Файл не выбран (можно без фото)')}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                className="sr-only"
+              />
+            </label>
             {photoData && (
               <img src={photoData} alt="Preview" className="h-28 w-full object-cover rounded-lg border" />
             )}
@@ -450,7 +501,7 @@ export const DefectsModuleView: React.FC<{
                           </b>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${st.cls}`}>
                           {lang === 'kk' ? st.kk : st.ru}
                         </span>
@@ -464,6 +515,23 @@ export const DefectsModuleView: React.FC<{
                             <option value="in_progress">{STATUS_LABELS.in_progress[lang]}</option>
                             <option value="resolved">{STATUS_LABELS.resolved[lang]}</option>
                           </select>
+                        )}
+                        {onEscalateToJolImpact && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onEscalateToJolImpact({
+                                address: lang === 'kk' ? (inc.address_kk || inc.title_kk) : (inc.address_ru || inc.title_ru),
+                                lon: Number(inc.lon) || 65.4895,
+                                lat: Number(inc.lat) || 44.8565,
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-700 hover:bg-rose-500/25 font-semibold text-[11px] flex items-center gap-1"
+                            title={lang === 'kk' ? 'Осы көшені JolImpact арқылы жөндеуге жабу' : 'Смоделировать перекрытие улицы в JolImpact'}
+                          >
+                            <ShieldAlert className="w-3 h-3" />
+                            <span>{lang === 'kk' ? 'Жолды жабу' : 'Перекрытие'}</span>
+                          </button>
                         )}
                       </div>
                     </div>
@@ -707,24 +775,28 @@ export const AuylBusModuleView: React.FC<{
             <div className="font-semibold qt-soft">
               {lang === 'kk' ? 'Тұрғын рейс карточкалары' : 'Активные поездки жителей'}
             </div>
-            {(data?.requests || []).slice(0, 6).map((rq: any) => (
-              <div key={rq.id} className="qt-card-soft border rounded-lg px-2.5 py-1.5 flex items-center justify-between">
-                <div>
-                  <div className="font-semibold">
-                    {lang === 'kk' ? rq.origin_village_kk : rq.origin_village_ru} → {rq.target_arrival_time}
+            {(data?.requests || []).slice(0, 6).map((rq: any) => {
+              const dayLbl = TRIP_DAY_LABELS[rq.day_of_week]?.[lang] || rq.day_of_week;
+              const stLbl = TRIP_STATUS_LABELS[rq.status]?.[lang] || rq.status;
+              return (
+                <div key={rq.id} className="qt-card-soft border rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+                  <div>
+                    <div className="font-semibold">
+                      {lang === 'kk' ? rq.origin_village_kk : rq.origin_village_ru} → {rq.target_arrival_time}
+                    </div>
+                    <div className="text-[10px] qt-muted">
+                      {dayLbl} · {rq.passengers_count} {lang === 'kk' ? 'жолаушы' : 'пасс.'}
+                    </div>
                   </div>
-                  <div className="text-[10px] qt-muted">
-                    {rq.day_of_week} · {rq.passengers_count} {lang === 'kk' ? 'жолаушы' : 'пасс.'}
+                  <div className="text-right">
+                    <div className="font-bold text-teal-700 tabular-nums">
+                      {rq.assigned_departure ? `🚌 ${rq.assigned_departure}` : '⏳'}
+                    </div>
+                    <div className="text-[10px] qt-muted">{stLbl}</div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="font-bold text-teal-700 tabular-nums">
-                    {rq.assigned_departure ? `🚌 ${rq.assigned_departure}` : '⏳'}
-                  </div>
-                  <div className="text-[10px] qt-muted">{rq.status}</div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </form>
 
@@ -875,9 +947,10 @@ export const AuylBusModuleView: React.FC<{
 export const JolImpactModuleView: React.FC<{
   lang: Lang;
   role: Role;
+  preselectedRoadHint?: { address: string; lon: number; lat: number; ts: number } | null;
   onFlyTo: (lon: number, lat: number, zoom?: number) => void;
   onDataChanged: () => void;
-}> = ({ lang, role, onFlyTo, onDataChanged }) => {
+}> = ({ lang, role, preselectedRoadHint, onFlyTo, onDataChanged }) => {
   const [data, setData] = useState<any | null>(null);
   const [segId, setSegId] = useState('cst_zhibek_zholy');
   const [reason, setReason] = useState(
@@ -911,6 +984,40 @@ export const JolImpactModuleView: React.FC<{
     { id: 'cst_bridge', ru: 'Мост через Сырдарью', kk: 'Сырдария көпірі', lon: 65.4730, lat: 44.8400 },
     { id: 'cst_nazarbayev_full', ru: 'пр. Н. Назарбаева', kk: 'Н. Назарбаев д-лы', lon: 65.4890, lat: 44.8485 },
   ];
+
+  useEffect(() => {
+    if (!preselectedRoadHint) return;
+    const addrLower = preselectedRoadHint.address.toLowerCase();
+    let best = ROAD_SEGMENTS[0];
+    let bestDist = Infinity;
+    for (const seg of ROAD_SEGMENTS) {
+      if (addrLower.includes('тасб') || addrLower.includes('tasb')) {
+        if (seg.id === 'cst_tasboget') { best = seg; break; }
+      } else if (addrLower.includes('назарб')) {
+        if (seg.id === 'cst_nazarbayev_full') { best = seg; break; }
+      } else if (addrLower.includes('жібек') || addrLower.includes('жибек')) {
+        if (seg.id === 'cst_zhibek_zholy') { best = seg; break; }
+      } else if (addrLower.includes('көпір') || addrLower.includes('мост')) {
+        if (seg.id === 'cst_bridge') { best = seg; break; }
+      }
+      const d = Math.hypot(seg.lon - preselectedRoadHint.lon, seg.lat - preselectedRoadHint.lat);
+      if (d < bestDist) {
+        bestDist = d;
+        best = seg;
+      }
+    }
+    setSegId(best.id);
+    setReason(
+      lang === 'kk'
+        ? `Модуль 1 өтінімі бойынша жөндеу (${preselectedRoadHint.address})`
+        : `Ремонт по инциденту Модуля 1 (${preselectedRoadHint.address})`
+    );
+    setMsg(
+      lang === 'kk'
+        ? `Модуль 1 инцидентінен көше таңдалды: ${best.kk}. Енді «Жабуды есептеу» батырмасын басыңыз.`
+        : `Выбрана улица из Модуля 1: ${best.ru}. Нажмите кнопку ниже, чтобы рассчитать 5-шаговое перекрытие.`
+    );
+  }, [preselectedRoadHint]);
 
   const load = async () => {
     try {

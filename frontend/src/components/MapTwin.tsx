@@ -1168,7 +1168,8 @@ export const MapTwin: React.FC<MapTwinProps> = ({
     };
 
     const show3DExtrusions = is3D && !lowDetailMode;
-    setVis(['territories-fill', 'territories-line', 'quarters-fill', 'quarters-line'], layers.boundaries);
+    setVis(['territories-fill'], layers.boundaries && territory?.level === 'region');
+    setVis(['territories-line', 'quarters-fill', 'quarters-line'], layers.boundaries);
     setVis(['buildings-3d'], layers.buildings && show3DExtrusions);
     setVis(['buildings-2d'], layers.buildings && !show3DExtrusions);
     setVis(['schools-3d'], layers.schools);
@@ -1176,6 +1177,7 @@ export const MapTwin: React.FC<MapTwinProps> = ({
     setVis(['streets-casing', 'streets-line', 'crossings-line'], layers.streets);
     setVis(['routes-glow', 'routes-line', 'reverse-routes-line', 'stops-circle'], layers.transit);
     setVis(['stops-3d'], layers.transit && show3DExtrusions);
+    setVis(['sc-intercity-line'], layers.transit && territory?.level === 'region');
     setVis(['isochrones-fill'], layers.isochrones);
     setVis(['planned-halo'], layers.scenario_changes);
     setVis(['settlements-circle'], territory?.level === 'region');

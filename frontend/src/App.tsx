@@ -131,6 +131,12 @@ export function App() {
   const [pickCoordinateMode, setPickCoordinateMode] = useState(false);
   const [pickedCoord, setPickedCoord] = useState<{ lon: number; lat: number } | null>(null);
   const [returnSectionAfterPick, setReturnSectionAfterPick] = useState<NavSection | null>(null);
+  const [jolImpactRoadHint, setJolImpactRoadHint] = useState<{
+    address: string;
+    lon: number;
+    lat: number;
+    ts: number;
+  } | null>(null);
   const [smartCityOverlay, setSmartCityOverlay] = useState<{
     defects: any[];
     facilities: any[];
@@ -538,39 +544,6 @@ export function App() {
             </button>
 
             <button
-              onClick={() => {
-                const next = !lowDetailMode;
-                setLowDetailMode(next);
-                savePrefs({ low_detail_mode: next });
-              }}
-              title={t.lowDetail}
-              className={`px-2 py-1.5 rounded-lg border text-[11px] flex items-center gap-1 ${
-                lowDetailMode
-                  ? `bg-amber-500/20 border-amber-500 font-semibold ${theme === 'daylight' ? 'text-amber-700' : 'text-amber-200'}`
-                  : 'qt-card'
-              }`}
-            >
-              <EyeOff className="w-3.5 h-3.5" />
-              <span className="hidden lg:inline">{t.lowDetail}</span>
-            </button>
-
-            <button
-              onClick={() => {
-                const next = !reducedMotion;
-                setReducedMotion(next);
-                savePrefs({ reduced_motion: next });
-              }}
-              title={t.reducedMotion}
-              className={`px-2 py-1.5 rounded-lg border text-[11px] ${
-                reducedMotion
-                  ? `bg-amber-500/20 border-amber-500 font-semibold ${theme === 'daylight' ? 'text-amber-700' : 'text-amber-200'}`
-                  : 'qt-card'
-              }`}
-            >
-              RM
-            </button>
-
-            <button
               onClick={() => setUseOnlineBasemap((v) => !v)}
               title={useOnlineBasemap ? t.onlineBasemap : t.offlineBasemap}
               className="px-2 py-1.5 rounded-lg qt-card border text-[11px] flex items-center gap-1"
@@ -673,6 +646,10 @@ export function App() {
               navigateToSection('map3d');
             }}
             onFlyTo={handleFlyTo}
+            onEscalateToJolImpact={(hint) => {
+              setJolImpactRoadHint({ ...hint, ts: Date.now() });
+              navigateToSection('jolimpact');
+            }}
             onDataChanged={refreshSmartCity}
           />
         )}
@@ -689,6 +666,7 @@ export function App() {
           <JolImpactModuleView
             lang={lang}
             role={role}
+            preselectedRoadHint={jolImpactRoadHint}
             onFlyTo={handleFlyTo}
             onDataChanged={refreshSmartCity}
           />
@@ -840,6 +818,46 @@ export function App() {
                 <div className="text-[10px] qt-muted qt-card-soft p-2 rounded-lg border flex items-start gap-1.5">
                   <Info className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
                   <span>{t.layerHeightDisclosure}</span>
+                </div>
+
+                {/* Graphics & Accessibility Settings (moved cleanly from global header) */}
+                <div className="pt-2 border-t space-y-1.5">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider qt-muted">
+                    {lang === 'kk' ? 'Графика баптаулары' : 'Настройки графики'}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      onClick={() => {
+                        const next = !lowDetailMode;
+                        setLowDetailMode(next);
+                        savePrefs({ low_detail_mode: next });
+                      }}
+                      title={t.lowDetail}
+                      className={`px-2 py-1.5 rounded-lg border text-[11px] flex items-center justify-center gap-1 ${
+                        lowDetailMode
+                          ? `bg-amber-500/20 border-amber-500 font-semibold ${theme === 'daylight' ? 'text-amber-700' : 'text-amber-200'}`
+                          : 'qt-card-soft'
+                      }`}
+                    >
+                      <EyeOff className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{t.lowDetail}</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        const next = !reducedMotion;
+                        setReducedMotion(next);
+                        savePrefs({ reduced_motion: next });
+                      }}
+                      title={t.reducedMotion}
+                      className={`px-2 py-1.5 rounded-lg border text-[11px] truncate ${
+                        reducedMotion
+                          ? `bg-amber-500/20 border-amber-500 font-semibold ${theme === 'daylight' ? 'text-amber-700' : 'text-amber-200'}`
+                          : 'qt-card-soft'
+                      }`}
+                    >
+                      {lang === 'kk' ? 'Анимация: баяу' : 'Меньше анимации'}
+                    </button>
+                  </div>
                 </div>
               </div>
               </aside>

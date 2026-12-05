@@ -289,10 +289,9 @@ export const ScenarioEditorPanel: React.FC<Props> = ({
       {/* Active Scenario Changes List */}
       {activeScenario && (
         <div className="qt-card border rounded-xl p-3 space-y-2 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold">
-              {lang === 'kk' ? 'Енгізілген өзгерістер' : 'Изменения в модели'} (
-              {activeScenario.changes.length})
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <span className="font-semibold whitespace-nowrap">
+              {lang === 'kk' ? 'Енгізілген өзгерістер' : 'Изменения в модели'} ({activeScenario.changes.length})
             </span>
             {canEdit && !activeScenario.is_baseline && activeScenario.changes.length > 0 && (
               <div className="flex gap-1.5">

@@ -15,7 +15,7 @@ interface SnapState {
   jolImpact: any;
 }
 
-const STORAGE_KEY = 'qt_static_state_v4';
+const STORAGE_KEY = 'qt_static_state_v5';
 let memSnap: SnapState | null = null;
 let loadingPromise: Promise<SnapState> | null = null;
 

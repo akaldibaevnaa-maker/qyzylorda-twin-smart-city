@@ -1402,6 +1402,42 @@ export const ReportsView: React.FC<{
   const quarters = scenario?.metrics_result?.quarters || [];
   const schools = scenario?.metrics_result?.schools_load || [];
 
+  const handleDownloadCsv = () => {
+    if (!scenario) return;
+    const esc = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows: string[] = [];
+    rows.push(
+      lang === 'kk'
+        ? 'Санат,Көрсеткіш,Мәні'
+        : 'Категория,Показатель,Значение'
+    );
+    const scenName = lang === 'kk' ? scenario.name_kk : scenario.name_ru;
+    rows.push([esc('KPI'), esc(lang === 'kk' ? 'Сценарий' : 'Сценарий'), esc(scenName)].join(','));
+    if (kpis) {
+      rows.push([esc('KPI'), esc(t.kpi_avgWalk), esc(`${kpis.avg_walk_to_school_min} ${t.minUnit}`)].join(','));
+      rows.push([esc('KPI'), esc(t.kpi_within15), esc(`${kpis.buildings_within_15min_pct}% (${kpis.buildings_within_15min_count}/${kpis.buildings_total})`)].join(','));
+      rows.push([esc('KPI'), esc(t.kpi_maxLoad), esc(`${kpis.max_school_load_pct}%`)].join(','));
+      rows.push([esc('KPI'), esc(t.kpi_stopAccess), esc(`${kpis.buildings_with_stop_access_count}`)].join(','));
+      rows.push([esc('KPI'), esc(t.kpi_transitTrip), esc(`${kpis.avg_transit_trip_min} ${t.minUnit}`)].join(','));
+      rows.push([esc('KPI'), esc(t.kpi_cost), esc(`${kpis.estimated_cost_kzt_mln} млн ₸`)].join(','));
+    }
+    quarters.forEach((q: any) => {
+      rows.push([esc(lang === 'kk' ? 'Орам' : 'Квартал'), esc(lang === 'kk' ? q.name_kk : q.name_ru), esc(`${q.avg_walk_min} ${t.minUnit} / ${q.students_count} уч.`)].join(','));
+    });
+    schools.forEach((s: any) => {
+      rows.push([esc(lang === 'kk' ? 'Мектеп' : 'Школа'), esc(lang === 'kk' ? s.name_kk : s.name_ru), esc(`${s.assigned_students}/${s.capacity} (${s.load_pct}%)`)].join(','));
+    });
+    const blob = new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `qyzylorda_twin_${scenario.id}_${lang}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="p-2 md:p-4 max-w-5xl mx-auto space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 no-print">
@@ -1422,13 +1458,14 @@ export const ReportsView: React.FC<{
             {t.captureSnapshot}
           </button>
           {scenario && (
-            <a
-              href={api.getCsvExportUrl(scenario.id, lang)}
-              className="px-3 py-2 rounded-xl qt-card border border-teal-500/40 text-xs font-semibold text-teal-700 flex items-center gap-1.5"
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
+              className="px-3 py-2 rounded-xl qt-card border border-teal-500/40 hover:border-teal-500 text-xs font-semibold text-teal-700 flex items-center gap-1.5"
             >
               <Download className="w-4 h-4" />
               {t.exportCsv}
-            </a>
+            </button>
           )}
           <button
             onClick={() => window.print()}
